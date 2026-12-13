@@ -3,14 +3,17 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   AlertCircle,
   ArrowRight,
+  Bookmark,
   Briefcase,
   Check,
   Clock,
+  CloudRain,
   Code2,
   Copy,
   Globe,
   HeartHandshake,
   Moon,
+  Pin,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -23,6 +26,8 @@ import {
 import { buildClockSnapshot } from '../services/timeEngine'
 import type { QuickLink, ThemeMode } from '../types/clock'
 import FooterQuickLinks from './FooterQuickLinks.vue'
+
+type WeatherMood = 'auto' | 'sunny' | 'rain' | 'night'
 
 const props = defineProps<{
   theme: ThemeMode
@@ -41,6 +46,8 @@ const nowMillis = ref<number>(Date.now())
 const previewShiftHours = ref<number>(0)
 const activeHubId = ref<string>('nbo')
 const headlinePhase = ref<number>(0)
+const weatherMood = ref<WeatherMood>('auto')
+const pinTipCopied = ref<boolean>(false)
 
 let timerId: number | undefined
 let phraseTimerId: number | undefined
@@ -138,6 +145,93 @@ const shiftLabel = computed(() => {
   const sign = previewShiftHours.value > 0 ? '+' : ''
   return `${sign}${previewShiftHours.value}h shift`
 })
+
+// Top live date, day & time banner for reference / detected zone
+const tickerZone = computed(() => props.primaryZone || 'Africa/Nairobi')
+
+const tickerCityLabel = computed(() => {
+  const parts = tickerZone.value.split('/')
+  const rawCity = parts[parts.length - 1] ?? tickerZone
+  return rawCity.replace(/_/g, ' ')
+})
+
+const liveTickerDisplay = computed(() => {
+  const dateObj = new Date(nowMillis.value)
+  try {
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      timeZone: tickerZone.value,
+    }).format(dateObj)
+
+    const monthDayYear = new Intl.DateTimeFormat('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: tickerZone.value,
+    }).format(dateObj)
+
+    const timeStr = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+      timeZone: tickerZone.value,
+    }).format(dateObj)
+
+    return `Currently in ${tickerCityLabel.value}, it’s ${weekday}, ${monthDayYear} · ${timeStr}`
+  } catch {
+    return dateObj.toUTCString()
+  }
+})
+
+const referenceClockSnapshot = computed(() =>
+  buildClockSnapshot(tickerZone.value, tickerZone.value, nowMillis.value, {
+    use24Hour: false,
+    showSeconds: false,
+  }),
+)
+
+const effectiveAtmosphere = computed<'sunny' | 'night' | 'rain'>(() => {
+  if (weatherMood.value !== 'auto') {
+    return weatherMood.value
+  }
+  return referenceClockSnapshot.value.period === 'night' ? 'night' : 'sunny'
+})
+
+const rainDrops = [
+  { left: '8%', delay: '0s', top: '6%' },
+  { left: '19%', delay: '0.4s', top: '14%' },
+  { left: '31%', delay: '0.8s', top: '4%' },
+  { left: '44%', delay: '0.2s', top: '18%' },
+  { left: '57%', delay: '0.6s', top: '9%' },
+  { left: '69%', delay: '1.0s', top: '15%' },
+  { left: '81%', delay: '0.3s', top: '5%' },
+  { left: '92%', delay: '0.7s', top: '12%' },
+]
+
+const nightStars = [
+  { cx: 140, cy: 110, r: 2, delay: '0s' },
+  { cx: 360, cy: 85, r: 2.5, delay: '0.9s' },
+  { cx: 590, cy: 135, r: 1.8, delay: '1.6s' },
+  { cx: 880, cy: 95, r: 2.4, delay: '0.4s' },
+  { cx: 1120, cy: 145, r: 2, delay: '1.2s' },
+  { cx: 1290, cy: 80, r: 2.6, delay: '2.0s' },
+]
+
+const copyPinChecklist = async () => {
+  const text = `Pin taim as your everyday tool: Press Ctrl+D (or Cmd+D on Mac) to bookmark, right-click the tab to Pin Tab, or install/add to home screen from your browser menu.`
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      pinTipCopied.value = true
+      window.setTimeout(() => {
+        pinTipCopied.value = false
+      }, 1800)
+    }
+  } catch {
+    pinTipCopied.value = false
+  }
+}
 
 interface PersonaScenario {
   id: 'eng' | 'agency' | 'family'
@@ -286,15 +380,36 @@ const copyFact = async () => {
 
 <template>
   <div class="relative min-h-screen flex flex-col justify-between overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <!-- Time-of-day & weather-responsive ambient backdrop -->
     <div
       aria-hidden="true"
-      class="pointer-events-none fixed inset-0 -z-0 overflow-hidden opacity-[0.11] dark:opacity-[0.14]"
+      class="pointer-events-none fixed inset-0 -z-0 overflow-hidden transition-all duration-700"
     >
+      <!-- Sky glow shifts with atmosphere -->
+      <div
+        class="absolute inset-x-0 top-[-12rem] h-[30rem] transition-all duration-700"
+        :class="
+          effectiveAtmosphere === 'sunny'
+            ? 'bg-[radial-gradient(ellipse_at_top,rgba(251,191,36,0.20),rgba(16,185,129,0.08)_45%,transparent_72%)]'
+            : effectiveAtmosphere === 'rain'
+              ? 'bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.16),rgba(99,102,241,0.08)_45%,transparent_72%)]'
+              : 'bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.22),rgba(16,185,129,0.06)_48%,transparent_72%)]'
+        "
+      />
+
+      <!-- Drifting world graticule -->
       <svg
         viewBox="0 0 1440 760"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        class="animate-map-drift h-[112%] w-[112%] -ml-[6%] -mt-[4%] text-emerald-400"
+        class="animate-map-drift h-[112%] w-[112%] -ml-[6%] -mt-[4%] opacity-[0.11] dark:opacity-[0.14]"
+        :class="
+          effectiveAtmosphere === 'sunny'
+            ? 'text-amber-400'
+            : effectiveAtmosphere === 'rain'
+              ? 'text-sky-400'
+              : 'text-indigo-400'
+        "
       >
         <g stroke="currentColor" stroke-width="0.8" stroke-dasharray="4 6" opacity="0.55">
           <line x1="0" y1="140" x2="1440" y2="140" />
@@ -309,7 +424,7 @@ const copyFact = async () => {
           <line x1="1200" y1="0" x2="1200" y2="760" />
         </g>
 
-        <g fill="currentColor" opacity="0.32">
+        <g fill="currentColor" opacity="0.28">
           <path d="M170 155 L340 135 L395 190 L330 275 L255 310 L215 245 Z" />
           <path d="M335 355 L415 390 L395 520 L345 615 L310 535 Z" />
           <path d="M645 145 L775 130 L805 205 L735 235 L665 215 Z" />
@@ -317,14 +432,107 @@ const copyFact = async () => {
           <path d="M825 140 L1145 150 L1210 265 L1085 355 L925 335 L845 245 Z" />
           <path d="M1085 455 L1215 450 L1235 545 L1115 565 Z" />
         </g>
+
+        <!-- Night twinkling stars -->
+        <g v-if="effectiveAtmosphere === 'night'" fill="currentColor" opacity="0.75">
+          <circle
+            v-for="(star, idx) in nightStars"
+            :key="`star-${idx}`"
+            :cx="star.cx"
+            :cy="star.cy"
+            :r="star.r"
+            class="animate-star-twinkle"
+            :style="{ animationDelay: star.delay }"
+          />
+        </g>
       </svg>
+
+      <!-- Sunny radial sun & rotating rays in upper right -->
+      <div
+        v-if="effectiveAtmosphere === 'sunny'"
+        class="animate-sun-pulse absolute -right-12 top-14 h-56 w-56 rounded-full bg-amber-400/15 blur-2xl"
+      />
+      <svg
+        v-if="effectiveAtmosphere === 'sunny'"
+        viewBox="0 0 120 120"
+        class="animate-sun-rays absolute right-6 top-20 h-28 w-28 text-amber-300/30"
+        fill="none"
+      >
+        <circle cx="60" cy="60" r="20" fill="currentColor" opacity="0.45" />
+        <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="60" y1="8" x2="60" y2="22" />
+          <line x1="60" y1="98" x2="60" y2="112" />
+          <line x1="8" y1="60" x2="22" y2="60" />
+          <line x1="98" y1="60" x2="112" y2="60" />
+          <line x1="23" y1="23" x2="33" y2="33" />
+          <line x1="87" y1="87" x2="97" y2="97" />
+          <line x1="97" y1="23" x2="87" y2="33" />
+          <line x1="33" y1="87" x2="23" y2="97" />
+        </g>
+      </svg>
+
+      <!-- Gentle rain streaks -->
+      <div v-if="effectiveAtmosphere === 'rain'" class="absolute inset-0">
+        <span
+          v-for="(drop, idx) in rainDrops"
+          :key="`drop-${idx}`"
+          class="animate-rain-drop absolute h-7 w-[1.5px] rounded-full bg-sky-300/45"
+          :style="{ left: drop.left, top: drop.top, animationDelay: drop.delay }"
+        />
+      </div>
     </div>
 
-    <div
-      aria-hidden="true"
-      class="pointer-events-none fixed inset-x-0 top-[-14rem] -z-0 h-[28rem] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_65%)]"
-    />
+    <!-- Top live date, day & time ticker bar -->
+    <div class="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 text-xs">
+      <div class="mx-auto flex flex-wrap max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+        <div class="flex items-center gap-2 font-mono text-[11px] sm:text-xs text-[var(--text-primary)]">
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-live-dot shrink-0" />
+          <span>{{ liveTickerDisplay }}</span>
+        </div>
 
+        <!-- Atmosphere / sky mood selector -->
+        <div class="flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)]">
+          <span class="hidden sm:inline mr-1">Sky:</span>
+          <button
+            type="button"
+            class="rounded-md px-2 py-0.5 transition-colors cursor-pointer"
+            :class="weatherMood === 'auto' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35' : 'hover:text-[var(--text-primary)]'"
+            @click="weatherMood = 'auto'"
+          >
+            Auto ({{ referenceClockSnapshot.period === 'night' ? 'Night' : 'Day' }})
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors cursor-pointer"
+            :class="weatherMood === 'sunny' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/35' : 'hover:text-[var(--text-primary)]'"
+            @click="weatherMood = 'sunny'"
+          >
+            <Sun class="h-3 w-3" />
+            <span>Sunny</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors cursor-pointer"
+            :class="weatherMood === 'rain' ? 'bg-sky-500/15 text-sky-300 border border-sky-500/35' : 'hover:text-[var(--text-primary)]'"
+            @click="weatherMood = 'rain'"
+          >
+            <CloudRain class="h-3 w-3" />
+            <span>Rain</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors cursor-pointer"
+            :class="weatherMood === 'night' ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/35' : 'hover:text-[var(--text-primary)]'"
+            @click="weatherMood = 'night'"
+          >
+            <Moon class="h-3 w-3" />
+            <span>Night</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation header -->
     <header class="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 backdrop-blur-md">
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-2.5">
@@ -360,7 +568,49 @@ const copyFact = async () => {
       </div>
     </header>
 
-    <main class="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-20 px-4 py-10 sm:px-6 sm:py-16">
+    <main class="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-20 px-4 py-8 sm:px-6 sm:py-12">
+      <!-- Everyday tool & pinning banner -->
+      <section class="rounded-2xl border border-emerald-500/30 bg-[var(--bg-surface)]/90 backdrop-blur-xs p-5 sm:p-6 shadow-lg">
+        <div class="grid gap-5 lg:grid-cols-12 lg:items-center">
+          <div class="lg:col-span-7 space-y-2">
+            <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-400">
+              <Pin class="h-3 w-3" />
+              <span>What is taim & how to pin it</span>
+            </div>
+            <h2 class="text-lg sm:text-xl font-semibold tracking-tight">
+              Your everyday world-clock & meeting-time check—always one tab away.
+            </h2>
+            <p class="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
+              <strong>taim</strong> keeps your local clock, teammate/client timezones, DST-accurate meeting conversions, and favorite work links in one calm browser workspace—with zero login required.
+            </p>
+          </div>
+
+          <div class="lg:col-span-5 space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 p-3.5">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
+                <Bookmark class="h-3.5 w-3.5 text-amber-400" />
+                <span>Pin as Everyday Tool</span>
+              </span>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                @click="copyPinChecklist"
+              >
+                <Check v-if="pinTipCopied" class="h-3 w-3 text-emerald-400" />
+                <Copy v-else class="h-3 w-3" />
+                <span>{{ pinTipCopied ? 'Copied' : 'Copy tip' }}</span>
+              </button>
+            </div>
+            <ul class="space-y-1 text-[11px] text-[var(--text-secondary)]">
+              <li>• <strong>Bookmark:</strong> Press <kbd class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px]">Ctrl+D</kbd> (or <kbd class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px]">Cmd+D</kbd> on Mac).</li>
+              <li>• <strong>Pin Tab:</strong> Right-click the browser tab and choose <strong>Pin tab</strong>.</li>
+              <li>• <strong>Quick App:</strong> Use your browser menu to <em>Install / Add to Home Screen</em>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hero & Interactive Time Explorer -->
       <section class="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div class="lg:col-span-7 space-y-6 animate-card-enter">
           <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
@@ -529,6 +779,7 @@ const copyFact = async () => {
         </div>
       </section>
 
+      <!-- Problem & Animated Solar Orbit Graphic -->
       <section class="grid gap-8 lg:grid-cols-12 lg:items-center border-t border-[var(--border-subtle)] pt-16">
         <div class="lg:col-span-5 flex items-center justify-center">
           <div class="relative flex h-72 w-72 sm:h-80 sm:w-80 items-center justify-center rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-6 shadow-xl">
@@ -636,6 +887,7 @@ const copyFact = async () => {
         </div>
       </section>
 
+      <!-- Who It's For -->
       <section class="space-y-6 border-t border-[var(--border-subtle)] pt-16">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div class="space-y-2">
@@ -740,6 +992,7 @@ const copyFact = async () => {
         </div>
       </section>
 
+      <!-- Developer Micro-Break -->
       <section class="grid gap-6 lg:grid-cols-12 lg:items-center border-t border-[var(--border-subtle)] pt-16">
         <div class="lg:col-span-5 space-y-3">
           <div class="inline-flex items-center gap-1.5 font-mono text-xs text-emerald-400">
@@ -799,6 +1052,7 @@ const copyFact = async () => {
         </div>
       </section>
 
+      <!-- Bottom CTA Banner -->
       <section class="rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-[var(--bg-surface)] to-indigo-500/10 p-7 sm:p-10 text-center space-y-4">
         <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">
           Ready to retire mental timezone arithmetic?
