@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import DashboardView from './components/DashboardView.vue'
 import LandingView from './components/LandingView.vue'
-import { loadPreferences, savePreferences } from './services/storage'
-import type { UserPreferences } from './types/clock'
+import {
+  getDefaultSavedLocations,
+  loadPreferences,
+  savePreferences,
+} from './services/storage'
+import type { SavedLocation, UserPreferences } from './types/clock'
 
 const prefs = ref<UserPreferences>(loadPreferences())
 const showLanding = ref<boolean>(!prefs.value.hasVisitedDashboard)
@@ -41,13 +46,66 @@ const toggleTheme = () => {
   prefs.value.theme = prefs.value.theme === 'dark' ? 'light' : 'dark'
 }
 
+const toggle24Hour = () => {
+  prefs.value.use24Hour = !prefs.value.use24Hour
+}
+
+const toggleSeconds = () => {
+  prefs.value.showSeconds = !prefs.value.showSeconds
+}
+
 const openDashboard = () => {
   prefs.value.hasVisitedDashboard = true
   showLanding.value = false
 }
 
-const returnToLanding = () => {
+const openLanding = () => {
   showLanding.value = true
+}
+
+const updatePrimary = (payload: { zone: string; label?: string }) => {
+  prefs.value.primaryZone = payload.zone
+  prefs.value.primaryLabel = payload.label
+}
+
+const upsertLocation = (payload: {
+  id?: string
+  city: string
+  country: string
+  ianaZone: string
+  customLabel?: string
+}) => {
+  if (payload.id) {
+    const idx = prefs.value.savedLocations.findIndex((item) => item.id === payload.id)
+    if (idx !== -1) {
+      const updated: SavedLocation = {
+        id: payload.id,
+        city: payload.city,
+        country: payload.country,
+        ianaZone: payload.ianaZone,
+        customLabel: payload.customLabel,
+      }
+      prefs.value.savedLocations[idx] = updated
+      return
+    }
+  }
+
+  const newLocation: SavedLocation = {
+    id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    city: payload.city,
+    country: payload.country,
+    ianaZone: payload.ianaZone,
+    customLabel: payload.customLabel,
+  }
+  prefs.value.savedLocations.unshift(newLocation)
+}
+
+const removeLocation = (id: string) => {
+  prefs.value.savedLocations = prefs.value.savedLocations.filter((item) => item.id !== id)
+}
+
+const restoreDefaults = () => {
+  prefs.value.savedLocations = getDefaultSavedLocations(prefs.value.primaryZone)
 }
 </script>
 
@@ -60,37 +118,16 @@ const returnToLanding = () => {
     @toggle-theme="toggleTheme"
   />
 
-  <div
+  <DashboardView
     v-else
-    class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] px-4 py-10 sm:px-6"
-  >
-    <div class="mx-auto max-w-4xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4">
-      <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
-        <div>
-          <p class="font-mono text-xs uppercase tracking-wider text-emerald-400">taim workspace</p>
-          <h2 class="text-xl font-semibold">Dashboard Ready for Milestone 4</h2>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium hover:border-[var(--border-strong)] cursor-pointer"
-            @click="toggleTheme"
-          >
-            Theme: {{ prefs.theme }}
-          </button>
-          <button
-            type="button"
-            class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium hover:border-[var(--border-strong)] cursor-pointer"
-            @click="returnToLanding"
-          >
-            Landing View
-          </button>
-        </div>
-      </div>
-      <p class="text-sm text-[var(--text-secondary)]">
-        Primary timezone detected: <span class="font-mono text-[var(--text-primary)]">{{ prefs.primaryZone }}</span>.
-        Next milestone adds live primary &amp; saved clocks, custom labels, location search, and persistent storage controls.
-      </p>
-    </div>
-  </div>
+    :preferences="prefs"
+    @toggle-theme="toggleTheme"
+    @toggle-24h="toggle24Hour"
+    @toggle-seconds="toggleSeconds"
+    @open-landing="openLanding"
+    @update-primary="updatePrimary"
+    @upsert-location="upsertLocation"
+    @remove-location="removeLocation"
+    @restore-defaults="restoreDefaults"
+  />
 </template>
