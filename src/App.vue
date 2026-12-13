@@ -68,6 +68,11 @@ const updatePrimary = (payload: { zone: string; label?: string }) => {
   prefs.value.primaryLabel = payload.label
 }
 
+const setLocationAsPrimary = (location: SavedLocation) => {
+  prefs.value.primaryZone = location.ianaZone
+  prefs.value.primaryLabel = location.customLabel ?? `${location.city}, ${location.country}`
+}
+
 const upsertLocation = (payload: {
   id?: string
   city: string
@@ -126,6 +131,7 @@ const restoreDefaults = () => {
     @toggle-seconds="toggleSeconds"
     @open-landing="openLanding"
     @update-primary="updatePrimary"
+    @set-primary="setLocationAsPrimary"
     @upsert-location="upsertLocation"
     @remove-location="removeLocation"
     @restore-defaults="restoreDefaults"

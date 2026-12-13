@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Check,
   Copy,
+  Sparkles,
 } from '@lucide/vue'
 import { LOCATION_CATALOG } from '../data/locations'
 import { convertMeetingTime } from '../services/timeEngine'
@@ -26,6 +27,8 @@ const props = defineProps<{
   savedLocations: SavedLocation[]
   use24Hour: boolean
 }>()
+
+const quickSlots = ['08:00', '09:00', '11:00', '14:00', '16:00', '19:00']
 
 const zoneOptions = computed<ZoneOption[]>(() => {
   const options: ZoneOption[] = [
@@ -72,8 +75,8 @@ const selectedSourceKey = ref<string>('primary')
 const selectedDestinationKey = ref<string>('')
 const meetingDateIso = ref<string>(nowInPrimary.value.toISODate() || '2026-01-01')
 const meetingTime24 = ref<string>('10:00')
+const swapSpinCount = ref<number>(0)
 
-// Pick a sensible default destination (first saved clock different from primary, or London/Dubai)
 watch(
   zoneOptions,
   (options) => {
@@ -111,6 +114,7 @@ const destinationOption = computed<ZoneOption>(() => {
 })
 
 const swapZones = () => {
+  swapSpinCount.value += 1
   const prevSource = selectedSourceKey.value
   selectedSourceKey.value = selectedDestinationKey.value
   selectedDestinationKey.value = prevSource
@@ -147,6 +151,32 @@ const conversionResult = computed(() => {
     use24Hour: props.use24Hour,
   })
 })
+
+const parseFormattedMinutes = (formatted: string) => {
+  const raw = formatted.trim()
+  const isPm = /\bPM\b/i.test(raw)
+  const isAm = /\bAM\b/i.test(raw)
+  const clean = raw.replace(/\s*(AM|PM)\s*/i, '')
+  const [hStr, mStr] = clean.split(':')
+  let h = Number(hStr ?? 0)
+  const m = Number(mStr ?? 0)
+  if (isAm && h === 12) h = 0
+  if (isPm && h < 12) h += 12
+  return Math.max(0, Math.min(1440, h * 60 + m))
+}
+
+const sourceMarkerPct = computed(() => {
+  if (!conversionResult.value) return 0
+  return (parseFormattedMinutes(conversionResult.value.sourceTimeFormatted) / 1440) * 100
+})
+
+const destMarkerPct = computed(() => {
+  if (!conversionResult.value) return 0
+  return (parseFormattedMinutes(conversionResult.value.destinationTimeFormatted) / 1440) * 100
+})
+
+const businessStartPct = (540 / 1440) * 100
+const businessWidthPct = ((1020 - 540) / 1440) * 100
 
 const copiedState = ref<'idle' | 'copied' | 'error'>('idle')
 let copyResetTimeout: number | undefined
@@ -193,7 +223,7 @@ onUnmounted(() => {
 <template>
   <section
     aria-label="Meeting time converter"
-    class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-lg shadow-black/15 space-y-6"
+    class="clock-card-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-xs p-5 sm:p-6 shadow-xl shadow-black/20 space-y-6"
   >
     <!-- Section header -->
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
@@ -206,34 +236,56 @@ onUnmounted(() => {
             Meeting Time Converter
           </h2>
           <p class="text-xs text-[var(--text-secondary)]">
-            Convert a proposed date and time across IANA timezones with seasonal DST rules.
+            Test times, compare 24-hour day positions, and copy shareable schedules.
           </p>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <button
           type="button"
-          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-emerald-400 transition-colors cursor-pointer"
           @click="resetDateToToday"
         >
           Today
         </button>
         <button
           type="button"
-          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-emerald-400 transition-colors cursor-pointer"
           @click="shiftDateDays(1)"
         >
           +1d
         </button>
         <button
           type="button"
-          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+          class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-emerald-400 transition-colors cursor-pointer"
           @click="shiftDateDays(7)"
         >
           +7d
         </button>
       </div>
+    </div>
+
+    <!-- Quick meeting time slot pills -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--text-muted)] mr-1">
+        <Sparkles class="h-3 w-3 text-emerald-400" />
+        Quick slots:
+      </span>
+      <button
+        v-for="slot in quickSlots"
+        :key="slot"
+        type="button"
+        class="rounded-lg border px-2.5 py-1 font-mono text-xs transition-all cursor-pointer"
+        :class="
+          meetingTime24 === slot
+            ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold'
+            : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+        "
+        @click="meetingTime24 = slot"
+      >
+        {{ slot }}
+      </button>
     </div>
 
     <!-- Controls: Source, Date, Time, Swap, Destination -->
@@ -289,12 +341,15 @@ onUnmounted(() => {
       <div class="lg:col-span-1 flex lg:justify-center">
         <button
           type="button"
-          class="inline-flex h-10 w-full lg:w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-emerald-400 transition-colors cursor-pointer"
+          class="inline-flex h-10 w-full lg:w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-emerald-500/40 hover:text-emerald-400 active:scale-95 transition-all cursor-pointer"
           title="Swap source and destination"
           aria-label="Swap source and destination timezones"
           @click="swapZones"
         >
-          <ArrowLeftRight class="h-4 w-4" />
+          <ArrowLeftRight
+            class="h-4 w-4 transition-transform duration-300"
+            :style="{ transform: `rotate(${swapSpinCount * 180}deg)` }"
+          />
         </button>
       </div>
 
@@ -322,11 +377,12 @@ onUnmounted(() => {
     <!-- Conversion Result -->
     <div
       v-if="conversionResult"
-      class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4 sm:p-5 space-y-4"
+      :key="`${conversionResult.sourceTimeFormatted}-${conversionResult.destinationTimeFormatted}-${conversionResult.relativeDay}`"
+      class="animate-result-pop rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 p-4 sm:p-5 space-y-4"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-mono text-xs font-medium text-emerald-400">
+          <span class="rounded-md bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-400">
             {{ conversionResult.offsetDifferenceSummary }}
           </span>
           <span
@@ -344,7 +400,12 @@ onUnmounted(() => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-emerald-500/40 transition-colors cursor-pointer"
+          class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer"
+          :class="
+            copiedState === 'copied'
+              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-emerald-500/40'
+          "
           @click="copySummary"
         >
           <Check v-if="copiedState === 'copied'" class="h-3.5 w-3.5 text-emerald-400" />
@@ -375,7 +436,7 @@ onUnmounted(() => {
           </p>
         </div>
 
-        <div class="rounded-xl border border-emerald-500/25 bg-[var(--bg-surface)] p-4">
+        <div class="rounded-xl border border-emerald-500/30 bg-[var(--bg-surface)] p-4 shadow-sm shadow-emerald-500/5">
           <div class="flex items-center justify-between gap-2">
             <p class="text-xs font-medium text-emerald-400 truncate">
               {{ conversionResult.destinationLabel }}
@@ -393,6 +454,32 @@ onUnmounted(() => {
           <p class="mt-1 text-xs text-[var(--text-muted)]">
             {{ conversionResult.destinationDateFormatted }} · <span class="font-mono">{{ conversionResult.destinationAbbreviation }}</span>
           </p>
+        </div>
+      </div>
+
+      <!-- Visual 24-hour position bar comparing source (slate/amber) vs destination (emerald) -->
+      <div class="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+          <span>24h day position (09:00–17:00 business band shaded)</span>
+          <span class="font-mono">
+            <span class="text-amber-300">● Source</span> · <span class="text-emerald-400">● Dest</span>
+          </span>
+        </div>
+        <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+          <div
+            class="absolute top-0 bottom-0 bg-emerald-500/20"
+            :style="{ left: `${businessStartPct}%`, width: `${businessWidthPct}%` }"
+          />
+          <div
+            class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-3 rounded-full border-2 border-[var(--bg-surface)] bg-amber-400 transition-all duration-300"
+            :style="{ left: `${sourceMarkerPct}%` }"
+            title="Source time position"
+          />
+          <div
+            class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3.5 w-3.5 rounded-full border-2 border-[var(--bg-surface)] bg-emerald-400 shadow-xs shadow-emerald-400 transition-all duration-300"
+            :style="{ left: `${destMarkerPct}%` }"
+            title="Destination time position"
+          />
         </div>
       </div>
 

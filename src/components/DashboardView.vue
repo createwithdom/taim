@@ -5,8 +5,8 @@ import { buildClockSnapshot } from '../services/timeEngine'
 import type { SavedLocation, UserPreferences } from '../types/clock'
 import ClockCard from './ClockCard.vue'
 import LocationModal from './LocationModal.vue'
-import PrimaryClock from './PrimaryClock.vue'
 import MeetingConverter from './MeetingConverter.vue'
+import PrimaryClock from './PrimaryClock.vue'
 
 const props = defineProps<{
   preferences: UserPreferences
@@ -18,6 +18,7 @@ const emit = defineEmits<{
   (e: 'toggle-seconds'): void
   (e: 'open-landing'): void
   (e: 'update-primary', payload: { zone: string; label?: string }): void
+  (e: 'set-primary', location: SavedLocation): void
   (
     e: 'upsert-location',
     payload: {
@@ -116,7 +117,52 @@ const closeModal = () => {
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+  <div class="relative min-h-screen flex flex-col overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <!-- Creative ambient background: drifting time-waves & soft longitude nodes -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-0 -z-0 overflow-hidden"
+    >
+      <div
+        class="animate-pulse-orb absolute -left-24 top-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl"
+      />
+      <div
+        class="animate-pulse-orb absolute right-[-5rem] top-1/3 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl"
+        style="animation-delay: 2.2s"
+      />
+
+      <svg
+        viewBox="0 0 1440 600"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        class="animate-wave-drift absolute inset-x-0 top-16 h-[28rem] w-[108%] -ml-[4%] opacity-[0.12] dark:opacity-[0.16] text-emerald-400"
+      >
+        <path
+          d="M-60 150 C 220 70, 520 230, 820 150 C 1120 70, 1320 190, 1520 130"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-dasharray="5 7"
+        />
+        <path
+          d="M-60 280 C 260 360, 560 190, 880 280 C 1160 355, 1340 220, 1520 270"
+          stroke="currentColor"
+          stroke-width="1"
+          stroke-dasharray="3 8"
+          class="text-amber-300"
+        />
+        <path
+          d="M-60 410 C 240 330, 540 470, 840 390 C 1140 310, 1340 430, 1520 380"
+          stroke="currentColor"
+          stroke-width="1"
+          stroke-dasharray="6 8"
+          class="text-indigo-300"
+        />
+        <circle cx="290" cy="128" r="3.5" fill="currentColor" />
+        <circle cx="760" cy="166" r="3.5" fill="currentColor" />
+        <circle cx="1140" cy="122" r="3.5" fill="currentColor" />
+      </svg>
+    </div>
+
     <!-- Top navigation bar -->
     <header class="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md">
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -180,7 +226,7 @@ const closeModal = () => {
     </header>
 
     <!-- Main workspace -->
-    <main class="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+    <main class="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-6 sm:px-6 sm:py-8">
       <!-- Primary Local Clock -->
       <PrimaryClock
         :snapshot="primarySnapshot"
@@ -229,6 +275,7 @@ const closeModal = () => {
             :snapshot="row.snapshot"
             @edit="openEditModal"
             @remove="emit('remove-location', $event)"
+            @set-primary="emit('set-primary', $event)"
           />
         </div>
 
@@ -263,13 +310,12 @@ const closeModal = () => {
         </div>
       </section>
 
-      <!-- Slot reserved for Milestone 5 Meeting Time Converter -->
       <MeetingConverter
-  :primary-zone="preferences.primaryZone"
-  :primary-label="preferences.primaryLabel"
-  :saved-locations="preferences.savedLocations"
-  :use24-hour="preferences.use24Hour"
-/>
+        :primary-zone="preferences.primaryZone"
+        :primary-label="preferences.primaryLabel"
+        :saved-locations="preferences.savedLocations"
+        :use24-hour="preferences.use24Hour"
+      />
     </main>
 
     <LocationModal

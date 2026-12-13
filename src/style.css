@@ -63,3 +63,169 @@ html.dark {
 .animate-live-dot {
   animation: subtle-pulse 2.6s ease-in-out infinite;
 }
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-enter {
+  animation: card-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.clock-card-surface {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    background-color 200ms ease;
+}
+
+.clock-card-surface:hover {
+  transform: translateY(-2px);
+}
+@keyframes map-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-28px, -10px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes text-shine {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes star-fall {
+  0% {
+    transform: translate3d(0, -14px, 0) scale(0.85);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(-18px, 46px, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes rain-drop {
+  0% {
+    transform: translate3d(0, -16px, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-8px, 52px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sun-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.06);
+    opacity: 0.9;
+  }
+}
+
+.animate-map-drift {
+  animation: map-drift 28s ease-in-out infinite;
+}
+
+.kinetic-gradient-text {
+  background-image: linear-gradient(
+    110deg,
+    #34d399 0%,
+    #a7f3d0 28%,
+    #f1f5f9 50%,
+    #fbbf24 76%,
+    #34d399 100%
+  );
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-shine 7s ease-in-out infinite;
+}
+
+.animate-star-fall {
+  animation: star-fall 3.8s linear infinite;
+}
+
+.animate-rain-drop {
+  animation: rain-drop 1.05s linear infinite;
+}
+
+.animate-sun-float {
+  animation: sun-float 5s ease-in-out infinite;
+}
+@keyframes wave-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(24px, -6px, 0);
+  }
+}
+
+@keyframes pulse-orb {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes result-pop {
+  from {
+    opacity: 0.55;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-wave-drift {
+  animation: wave-drift 22s ease-in-out infinite;
+}
+
+.animate-pulse-orb {
+  animation: pulse-orb 5.5s ease-in-out infinite;
+}
+
+.animate-result-pop {
+  animation: result-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
