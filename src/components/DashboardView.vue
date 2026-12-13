@@ -6,6 +6,7 @@ import type { SavedLocation, UserPreferences } from '../types/clock'
 import ClockCard from './ClockCard.vue'
 import LocationModal from './LocationModal.vue'
 import PrimaryClock from './PrimaryClock.vue'
+import MeetingConverter from './MeetingConverter.vue'
 
 const props = defineProps<{
   preferences: UserPreferences
@@ -263,7 +264,12 @@ const closeModal = () => {
       </section>
 
       <!-- Slot reserved for Milestone 5 Meeting Time Converter -->
-      <slot name="converter" />
+      <MeetingConverter
+  :primary-zone="preferences.primaryZone"
+  :primary-label="preferences.primaryLabel"
+  :saved-locations="preferences.savedLocations"
+  :use24-hour="preferences.use24Hour"
+/>
     </main>
 
     <LocationModal
