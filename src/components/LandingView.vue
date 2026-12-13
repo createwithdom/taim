@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
+  AlertCircle,
   ArrowRight,
+  Briefcase,
+  Check,
   Clock,
+  Code2,
+  Copy,
   Globe,
+  HeartHandshake,
   Moon,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Sun,
+  Terminal,
   Zap,
 } from '@lucide/vue'
 import { buildClockSnapshot } from '../services/timeEngine'
@@ -125,11 +134,154 @@ const shiftLabel = computed(() => {
   const sign = previewShiftHours.value > 0 ? '+' : ''
   return `${sign}${previewShiftHours.value}h shift`
 })
+
+interface PersonaScenario {
+  id: 'eng' | 'agency' | 'family'
+  tabLabel: string
+  title: string
+  audience: string
+  summary: string
+  highlightPrompt: string
+  clocks: { label: string; sub: string; zone: string }[]
+}
+
+const personaScenarios: PersonaScenario[] = [
+  {
+    id: 'eng',
+    tabLabel: 'Distributed Engineers',
+    title: 'Ship releases & standups without 2 AM pings',
+    audience: 'Remote devs, SREs, and open-source maintainers',
+    summary:
+      'Label clocks by role ("Prod On-Call – Berlin", "API Lead – Nairobi", "Infra – US East") and verify deploy windows across seasonal DST shifts in seconds.',
+    highlightPrompt: 'Deploy check: 15:00 EAT -> 13:00 CET / 07:00 EST',
+    clocks: [
+      { label: 'API Lead · Nairobi', sub: 'Africa/Nairobi', zone: 'Africa/Nairobi' },
+      { label: 'Prod On-Call · Berlin', sub: 'Europe/Berlin', zone: 'Europe/Berlin' },
+      { label: 'Infra · New York', sub: 'America/New_York', zone: 'America/New_York' },
+    ],
+  },
+  {
+    id: 'agency',
+    tabLabel: 'Consultants & Agencies',
+    title: 'Send client meeting proposals with confidence',
+    audience: 'Founders, freelancers, product managers, and sales teams',
+    summary:
+      'Stop double-checking Google every March and October. Test a future date, catch day rollovers ("Tomorrow" / "Yesterday"), and copy a clean one-line schedule into Slack or email.',
+    highlightPrompt: 'Client Pitch: Tue 10:00 GMT -> 14:00 GST (Dubai)',
+    clocks: [
+      { label: 'UK Retainer Client', sub: 'Europe/London', zone: 'Europe/London' },
+      { label: 'Dubai Design Partner', sub: 'Asia/Dubai', zone: 'Asia/Dubai' },
+      { label: 'Singapore Ops', sub: 'Asia/Singapore', zone: 'Asia/Singapore' },
+    ],
+  },
+  {
+    id: 'family',
+    tabLabel: 'Global Families & Nomads',
+    title: 'Call home when everyone is actually awake',
+    audience: 'Expats, international students, and travelers',
+    summary:
+      'Save warm personal labels like "Mom & Dad – Nairobi" or "Sister – Amsterdam" and spot daytime vs. nighttime hours at a single glance before dialing.',
+    highlightPrompt: 'Sunday Catch-up: 19:00 EAT -> 17:00 CET / 11:00 EST',
+    clocks: [
+      { label: 'Home · Nairobi', sub: 'Africa/Nairobi', zone: 'Africa/Nairobi' },
+      { label: 'Sister · Amsterdam', sub: 'Europe/Amsterdam', zone: 'Europe/Amsterdam' },
+      { label: 'Cousin · Toronto', sub: 'America/Toronto', zone: 'America/Toronto' },
+    ],
+  },
+]
+
+const activePersonaId = ref<PersonaScenario['id']>('eng')
+
+const activePersona = computed(
+  () =>
+    personaScenarios.find((p) => p.id === activePersonaId.value) ??
+    personaScenarios[0]!,
+)
+
+const activePersonaClocks = computed(() =>
+  activePersona.value.clocks.map((item) => ({
+    ...item,
+    snap: buildClockSnapshot(item.zone, props.primaryZone, nowMillis.value, {
+      use24Hour: false,
+      showSeconds: false,
+    }),
+  })),
+)
+
+interface TimeFact {
+  tag: string
+  title: string
+  body: string
+  codeHint: string
+}
+
+const timeFacts: TimeFact[] = [
+  {
+    tag: 'IANA Lore #01',
+    title: 'The Day Samoa Skipped Friday',
+    body: 'In 2011, Samoa jumped across the International Date Line to align trade with Australia & New Zealand—erasing December 30, 2011 completely from local calendars.',
+    codeHint: 'Pacific/Apia: 2011-12-29 23:59 -> 2011-12-31 00:00',
+  },
+  {
+    tag: 'Offset Quirk #02',
+    title: 'Not All Timezones Are Whole Hours',
+    body: 'Assuming offsets are integers breaks real-world apps. India sits at UTC+05:30, Nepal uses a 45-minute offset (UTC+05:45), and Australia’s Eucla uses UTC+08:45.',
+    codeHint: 'Asia/Kathmandu === UTC+05:45 (+345 mins)',
+  },
+  {
+    tag: 'DST Edge Case #03',
+    title: 'The March & October Offset Trap',
+    body: 'The US and Europe switch to Daylight Saving Time on different Sundays. For 2–3 weeks every spring and autumn, the London-to-New-York gap shrinks from 5 hours to 4.',
+    codeHint: 'Europe/London vs America/New_York !== constant 5h',
+  },
+  {
+    tag: 'Geo Puzzle #04',
+    title: 'Donut Timezones Inside Arizona',
+    body: 'Arizona ignores DST—except the Navajo Nation inside Arizona, which observes DST—except the Hopi Reservation inside the Navajo Nation, which ignores DST again.',
+    codeHint: 'America/Phoenix vs America/Shiprock',
+  },
+  {
+    tag: 'Systems Fact #05',
+    title: 'China Spans 5 Geographical Zones on 1 Clock',
+    body: 'Geographically wide enough for five solar hours, all official clocks across China run on UTC+08:00 (Asia/Shanghai), making 10:00 AM sunrise normal in western Xinjiang.',
+    codeHint: 'Asia/Shanghai === UTC+08:00 nationwide',
+  },
+  {
+    tag: 'Dev Wisdom #06',
+    title: 'Why Storing Future Events in Pure UTC Fails',
+    body: 'If a country amends its DST law next month, a future 09:00 local meeting stored only as a pre-computed UTC timestamp silently shifts by an hour. Store local wall time + IANA zone!',
+    codeHint: '{ local: "2027-04-12T09:00", zone: "Europe/London" }',
+  },
+]
+
+const factIndex = ref<number>(0)
+const factCopied = ref<boolean>(false)
+
+const currentFact = computed(() => timeFacts[factIndex.value % timeFacts.length]!)
+
+const nextFact = () => {
+  factIndex.value = (factIndex.value + 1) % timeFacts.length
+  factCopied.value = false
+}
+
+const copyFact = async () => {
+  const payload = `${currentFact.value.title} — ${currentFact.value.body} (${currentFact.value.codeHint})`
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(payload)
+      factCopied.value = true
+      window.setTimeout(() => {
+        factCopied.value = false
+      }, 1800)
+    }
+  } catch {
+    factCopied.value = false
+  }
+}
 </script>
 
 <template>
   <div class="relative min-h-screen flex flex-col justify-between overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-    <!-- Subtle sliding world graticule & continent silhouettes -->
     <div
       aria-hidden="true"
       class="pointer-events-none fixed inset-0 -z-0 overflow-hidden opacity-[0.11] dark:opacity-[0.14]"
@@ -140,7 +292,6 @@ const shiftLabel = computed(() => {
         xmlns="http://www.w3.org/2000/svg"
         class="animate-map-drift h-[112%] w-[112%] -ml-[6%] -mt-[4%] text-emerald-400"
       >
-        <!-- Latitude & longitude lines -->
         <g stroke="currentColor" stroke-width="0.8" stroke-dasharray="4 6" opacity="0.55">
           <line x1="0" y1="140" x2="1440" y2="140" />
           <line x1="0" y1="260" x2="1440" y2="260" />
@@ -154,32 +305,23 @@ const shiftLabel = computed(() => {
           <line x1="1200" y1="0" x2="1200" y2="760" />
         </g>
 
-        <!-- Simplified stylized continents -->
         <g fill="currentColor" opacity="0.32">
-          <!-- North America -->
           <path d="M170 155 L340 135 L395 190 L330 275 L255 310 L215 245 Z" />
-          <!-- South America -->
           <path d="M335 355 L415 390 L395 520 L345 615 L310 535 Z" />
-          <!-- Europe -->
           <path d="M645 145 L775 130 L805 205 L735 235 L665 215 Z" />
-          <!-- Africa -->
           <path d="M655 265 L780 260 L825 365 L765 535 L705 520 L660 390 Z" />
-          <!-- Asia -->
           <path d="M825 140 L1145 150 L1210 265 L1085 355 L925 335 L845 245 Z" />
-          <!-- Australia -->
           <path d="M1085 455 L1215 450 L1235 545 L1115 565 Z" />
         </g>
       </svg>
     </div>
 
-    <!-- Ambient radial top glow -->
     <div
       aria-hidden="true"
       class="pointer-events-none fixed inset-x-0 top-[-14rem] -z-0 h-[28rem] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_65%)]"
     />
 
-    <!-- Top bar -->
-    <header class="relative z-10 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 backdrop-blur-md">
+    <header class="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 backdrop-blur-md">
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div class="flex items-center gap-2.5">
           <span class="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
@@ -214,10 +356,8 @@ const shiftLabel = computed(() => {
       </div>
     </header>
 
-    <!-- Main hero & interactive preview -->
-    <main class="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
-      <div class="grid gap-10 lg:grid-cols-12 lg:items-center">
-        <!-- Left value proposition -->
+    <main class="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-20 px-4 py-10 sm:px-6 sm:py-16">
+      <section class="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div class="lg:col-span-7 space-y-6 animate-card-enter">
           <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
             <span class="h-2 w-2 rounded-full bg-emerald-400 animate-live-dot" />
@@ -241,11 +381,11 @@ const shiftLabel = computed(() => {
               class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition-all shadow-lg shadow-emerald-500/15 cursor-pointer"
               @click="emit('open-dashboard')"
             >
-              <span>Open World Clock</span>
+              <span>Launch Workspace</span>
               <ArrowRight class="h-4 w-4" />
             </button>
-            <span class="font-mono text-xs text-[var(--text-muted)]">
-              Detected zone: {{ primaryZone }}
+            <span class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-3.5 py-2.5 font-mono text-xs text-[var(--text-secondary)]">
+              Auto-detected: <strong class="text-emerald-400">{{ primaryZone }}</strong>
             </span>
           </div>
 
@@ -274,7 +414,6 @@ const shiftLabel = computed(() => {
           </div>
         </div>
 
-        <!-- Right interactive clock & time-shift explorer -->
         <div class="lg:col-span-5 animate-card-enter">
           <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-xs p-5 shadow-2xl shadow-black/25 space-y-4">
             <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
@@ -289,7 +428,6 @@ const shiftLabel = computed(() => {
               </span>
             </div>
 
-            <!-- Interactive meridian track -->
             <div class="relative h-9 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 flex items-center">
               <div class="w-full h-[2px] bg-[var(--border-strong)] relative">
                 <button
@@ -317,10 +455,9 @@ const shiftLabel = computed(() => {
               </div>
             </div>
 
-            <!-- Interactive hour shift slider -->
             <div class="space-y-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
               <div class="flex items-center justify-between text-xs">
-                <span class="text-[var(--text-secondary)]">Preview offset shift</span>
+                <span class="text-[var(--text-secondary)]">Drag to scrub global hours</span>
                 <button
                   v-if="previewShiftHours !== 0"
                   type="button"
@@ -342,7 +479,6 @@ const shiftLabel = computed(() => {
               />
             </div>
 
-            <!-- Hub selector rows -->
             <div class="space-y-2">
               <button
                 v-for="item in previewSnapshots"
@@ -387,14 +523,302 @@ const shiftLabel = computed(() => {
             </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section class="grid gap-8 lg:grid-cols-12 lg:items-center border-t border-[var(--border-subtle)] pt-16">
+        <div class="lg:col-span-5 flex items-center justify-center">
+          <div class="relative flex h-72 w-72 sm:h-80 sm:w-80 items-center justify-center rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-6 shadow-xl">
+            <div class="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.12),transparent_70%)]" />
+            <svg viewBox="0 0 260 260" class="h-full w-full overflow-visible">
+              <g class="animate-slow-spin-reverse">
+                <circle
+                  cx="130"
+                  cy="130"
+                  r="108"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1"
+                  stroke-dasharray="4 8"
+                  class="text-[var(--border-strong)]"
+                />
+                <circle cx="130" cy="22" r="5" class="fill-indigo-400" />
+                <circle cx="225" cy="182" r="4.5" class="fill-amber-400" />
+              </g>
+
+              <g class="animate-slow-spin">
+                <circle
+                  cx="130"
+                  cy="130"
+                  r="78"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-dasharray="65 45"
+                  class="text-emerald-400/60"
+                />
+                <circle cx="208" cy="130" r="5.5" class="fill-emerald-400" />
+                <circle cx="52" cy="130" r="4.5" class="fill-emerald-300" />
+              </g>
+
+              <circle
+                cx="130"
+                cy="130"
+                r="42"
+                class="fill-[var(--bg-elevated)] stroke-emerald-500/40"
+                stroke-width="1.5"
+              />
+              <text
+                x="130"
+                y="126"
+                text-anchor="middle"
+                class="fill-[var(--text-primary)] font-mono text-[11px] font-semibold"
+              >
+                IANA
+              </text>
+              <text
+                x="130"
+                y="142"
+                text-anchor="middle"
+                class="fill-emerald-400 font-mono text-[9px]"
+              >
+                UTC SYNC
+              </text>
+            </svg>
+
+            <div class="absolute bottom-3 inset-x-4 flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 px-3 py-1.5 font-mono text-[10px] text-[var(--text-secondary)]">
+              <span>● 09:00–17:00 Overlap</span>
+              <span class="text-emerald-400">DST Verified</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-xs text-amber-300">
+            <AlertCircle class="h-3.5 w-3.5" />
+            <span>Why mental timezone math breaks</span>
+          </div>
+
+          <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">
+            Work went borderless, but clocks still shift unevenly twice a year.
+          </h2>
+
+          <p class="text-sm sm:text-base leading-relaxed text-[var(--text-secondary)]">
+            Memorizing <span class="font-mono text-[var(--text-primary)]">"London is 3 hours behind Nairobi"</span> works in January—and silently fails by an hour in July when British Summer Time kicks in. Most world clock sites drown you in ads, force sign-ups, or forget your team's cities the moment you close the tab.
+          </p>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="clock-card-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
+              <p class="font-mono text-xs uppercase tracking-wider text-rose-400">
+                The Old Friction
+              </p>
+              <ul class="space-y-1.5 text-xs text-[var(--text-secondary)]">
+                <li>• Guessing whether DST has started in Europe or the US</li>
+                <li>• Missing midnight day rollovers ("Wait, is that Tomorrow?")</li>
+                <li>• Generic city names instead of teammate or client labels</li>
+              </ul>
+            </div>
+
+            <div class="clock-card-surface rounded-2xl border border-emerald-500/30 bg-[var(--bg-surface)] p-4 space-y-2">
+              <p class="font-mono text-xs uppercase tracking-wider text-emerald-400">
+                How taim Solves It
+              </p>
+              <ul class="space-y-1.5 text-xs text-[var(--text-secondary)]">
+                <li>• Date-specific IANA timezone rules calculate exact offsets</li>
+                <li>• Custom human labels ("UK Client", "Prod On-Call", "Sister")</li>
+                <li>• Instant local persistence—no login, no cloud tracking</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-6 border-t border-[var(--border-subtle)] pt-16">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div class="space-y-2">
+            <span class="font-mono text-xs uppercase tracking-wider text-emerald-400">
+              Built for real workflows
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">
+              Who is <span class="font-mono">taim</span> made for?
+            </h2>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="persona in personaScenarios"
+              :key="persona.id"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-all cursor-pointer"
+              :class="
+                activePersonaId === persona.id
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+              "
+              @click="activePersonaId = persona.id"
+            >
+              <Code2 v-if="persona.id === 'eng'" class="h-3.5 w-3.5" />
+              <Briefcase v-else-if="persona.id === 'agency'" class="h-3.5 w-3.5" />
+              <HeartHandshake v-else class="h-3.5 w-3.5" />
+              <span>{{ persona.tabLabel }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          :key="activePersona.id"
+          class="animate-result-pop grid gap-6 lg:grid-cols-12 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-lg"
+        >
+          <div class="lg:col-span-6 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <span class="inline-block rounded-md bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)]">
+                {{ activePersona.audience }}
+              </span>
+              <h3 class="text-xl font-semibold text-[var(--text-primary)]">
+                {{ activePersona.title }}
+              </h3>
+              <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+                {{ activePersona.summary }}
+              </p>
+            </div>
+
+            <div class="space-y-3 pt-2">
+              <div class="rounded-xl border border-emerald-500/25 bg-[var(--bg-canvas)] px-3.5 py-2.5 font-mono text-xs text-emerald-400">
+                {{ activePersona.highlightPrompt }}
+              </div>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                @click="emit('open-dashboard')"
+              >
+                <span>Set up these clocks in your dashboard</span>
+                <ArrowRight class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 grid gap-3">
+            <div
+              v-for="clock in activePersonaClocks"
+              :key="clock.label"
+              class="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 px-4 py-3"
+            >
+              <div>
+                <div class="flex items-center gap-2">
+                  <p class="text-sm font-semibold text-[var(--text-primary)]">
+                    {{ clock.label }}
+                  </p>
+                  <span
+                    class="h-2 w-2 rounded-full"
+                    :class="
+                      clock.snap.isBusinessHours
+                        ? 'bg-emerald-400'
+                        : clock.snap.period === 'daytime'
+                          ? 'bg-amber-400'
+                          : 'bg-indigo-400'
+                    "
+                  />
+                </div>
+                <p class="font-mono text-[11px] text-[var(--text-muted)]">
+                  {{ clock.sub }} · {{ clock.snap.relativeOffsetLabel }}
+                </p>
+              </div>
+
+              <div class="text-right">
+                <p class="font-mono text-base font-semibold text-[var(--text-primary)]">
+                  {{ clock.snap.timeFormatted }}
+                </p>
+                <p class="font-mono text-[11px] text-[var(--text-secondary)]">
+                  {{ clock.snap.abbreviation }} · {{ clock.snap.relativeDay }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid gap-6 lg:grid-cols-12 lg:items-center border-t border-[var(--border-subtle)] pt-16">
+        <div class="lg:col-span-5 space-y-3">
+          <div class="inline-flex items-center gap-1.5 font-mono text-xs text-emerald-400">
+            <Sparkles class="h-3.5 w-3.5" />
+            <span>Developer Micro-Break</span>
+          </div>
+          <h2 class="text-2xl font-semibold tracking-tight">
+            Did you know? Timezones are every engineer's favorite edge case.
+          </h2>
+          <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+            Shuffle through real-world calendar anomalies from the IANA <span class="font-mono">tzdata</span> archive—zero external API calls, instant inspiration for your next standup icebreaker.
+          </p>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div class="clock-card-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-lg space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-400">
+                <Terminal class="h-3 w-3" />
+                {{ currentFact.tag }}
+              </span>
+
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  @click="copyFact"
+                >
+                  <Check v-if="factCopied" class="h-3.5 w-3.5 text-emerald-400" />
+                  <Copy v-else class="h-3.5 w-3.5" />
+                  <span>{{ factCopied ? 'Copied' : 'Copy' }}</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+                  @click="nextFact"
+                >
+                  <RefreshCw class="h-3.5 w-3.5" />
+                  <span>Shuffle Fact</span>
+                </button>
+              </div>
+            </div>
+
+            <div :key="currentFact.tag" class="animate-result-pop space-y-2.5">
+              <h3 class="text-base sm:text-lg font-semibold text-[var(--text-primary)]">
+                {{ currentFact.title }}
+              </h3>
+              <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+                {{ currentFact.body }}
+              </p>
+              <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 font-mono text-xs text-amber-300">
+                {{ currentFact.codeHint }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-[var(--bg-surface)] to-indigo-500/10 p-7 sm:p-10 text-center space-y-4">
+        <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">
+          Ready to retire mental timezone arithmetic?
+        </h2>
+        <p class="mx-auto max-w-xl text-sm sm:text-base text-[var(--text-secondary)]">
+          Open your personal world clock workspace—your detected timezone and starter clocks are already waiting.
+        </p>
+        <div class="pt-1">
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition-all shadow-lg shadow-emerald-500/20 cursor-pointer"
+            @click="emit('open-dashboard')"
+          >
+            <span>Open World Clock</span>
+            <ArrowRight class="h-4 w-4" />
+          </button>
+        </div>
+      </section>
     </main>
 
-    <!-- Minimal footer -->
-    <footer class="relative z-10 border-t border-[var(--border-subtle)] py-4">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 text-xs text-[var(--text-muted)]">
-        <span class="font-mono">taim</span>
-        <span>Built for cross-timezone clarity</span>
+    <footer class="relative z-10 border-t border-[var(--border-subtle)] py-5">
+      <div class="mx-auto flex flex-wrap max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 text-xs text-[var(--text-muted)]">
+        <span class="font-mono font-medium text-[var(--text-secondary)]">taim · world clock & meeting converter</span>
+        <span>IANA tzdata compliant · 100% browser-local persistence</span>
       </div>
     </footer>
   </div>
