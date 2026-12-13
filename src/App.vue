@@ -112,6 +112,18 @@ const removeLocation = (id: string) => {
 const restoreDefaults = () => {
   prefs.value.savedLocations = getDefaultSavedLocations(prefs.value.primaryZone)
 }
+
+const addQuickLink = (payload: { label: string; url: string }) => {
+  prefs.value.quickLinks.push({
+    id: `ql-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    label: payload.label,
+    url: payload.url,
+  })
+}
+
+const removeQuickLink = (id: string) => {
+  prefs.value.quickLinks = prefs.value.quickLinks.filter((item) => item.id !== id)
+}
 </script>
 
 <template>
@@ -119,8 +131,11 @@ const restoreDefaults = () => {
     v-if="showLanding"
     :theme="prefs.theme"
     :primary-zone="prefs.primaryZone"
+    :quick-links="prefs.quickLinks"
     @open-dashboard="openDashboard"
     @toggle-theme="toggleTheme"
+    @add-quick-link="addQuickLink"
+    @remove-quick-link="removeQuickLink"
   />
 
   <DashboardView
@@ -135,5 +150,7 @@ const restoreDefaults = () => {
     @upsert-location="upsertLocation"
     @remove-location="removeLocation"
     @restore-defaults="restoreDefaults"
+    @add-quick-link="addQuickLink"
+    @remove-quick-link="removeQuickLink"
   />
 </template>

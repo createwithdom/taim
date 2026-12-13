@@ -4,6 +4,7 @@ import { Clock, Compass, Moon, Plus, RotateCcw, Sun } from '@lucide/vue'
 import { buildClockSnapshot } from '../services/timeEngine'
 import type { SavedLocation, UserPreferences } from '../types/clock'
 import ClockCard from './ClockCard.vue'
+import FooterQuickLinks from './FooterQuickLinks.vue'
 import LocationModal from './LocationModal.vue'
 import MeetingConverter from './MeetingConverter.vue'
 import PrimaryClock from './PrimaryClock.vue'
@@ -31,6 +32,8 @@ const emit = defineEmits<{
   ): void
   (e: 'remove-location', id: string): void
   (e: 'restore-defaults'): void
+  (e: 'add-quick-link', payload: { label: string; url: string }): void
+  (e: 'remove-quick-link', id: string): void
 }>()
 
 const nowMillis = ref<number>(Date.now())
@@ -118,7 +121,6 @@ const closeModal = () => {
 
 <template>
   <div class="relative min-h-screen flex flex-col overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-    <!-- Creative ambient background: drifting time-waves & soft longitude nodes -->
     <div
       aria-hidden="true"
       class="pointer-events-none fixed inset-0 -z-0 overflow-hidden"
@@ -163,7 +165,6 @@ const closeModal = () => {
       </svg>
     </div>
 
-    <!-- Top navigation bar -->
     <header class="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md">
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <div class="flex items-center gap-3">
@@ -225,9 +226,7 @@ const closeModal = () => {
       </div>
     </header>
 
-    <!-- Main workspace -->
     <main class="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-6 sm:px-6 sm:py-8">
-      <!-- Primary Local Clock -->
       <PrimaryClock
         :snapshot="primarySnapshot"
         :primary-zone="preferences.primaryZone"
@@ -235,7 +234,6 @@ const closeModal = () => {
         @update-primary="emit('update-primary', $event)"
       />
 
-      <!-- Saved World Clocks -->
       <section aria-label="Saved world clocks" class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
@@ -324,5 +322,15 @@ const closeModal = () => {
       @close="closeModal"
       @save="emit('upsert-location', $event)"
     />
+
+    <footer class="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/60">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6">
+        <FooterQuickLinks
+          :links="preferences.quickLinks"
+          @add-link="emit('add-quick-link', $event)"
+          @remove-link="emit('remove-quick-link', $event)"
+        />
+      </div>
+    </footer>
   </div>
 </template>

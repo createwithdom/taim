@@ -21,16 +21,20 @@ import {
   Zap,
 } from '@lucide/vue'
 import { buildClockSnapshot } from '../services/timeEngine'
-import type { ThemeMode } from '../types/clock'
+import type { QuickLink, ThemeMode } from '../types/clock'
+import FooterQuickLinks from './FooterQuickLinks.vue'
 
 const props = defineProps<{
   theme: ThemeMode
   primaryZone: string
+  quickLinks: QuickLink[]
 }>()
 
 const emit = defineEmits<{
   (e: 'open-dashboard'): void
   (e: 'toggle-theme'): void
+  (e: 'add-quick-link', payload: { label: string; url: string }): void
+  (e: 'remove-quick-link', id: string): void
 }>()
 
 const nowMillis = ref<number>(Date.now())
@@ -816,9 +820,16 @@ const copyFact = async () => {
     </main>
 
     <footer class="relative z-10 border-t border-[var(--border-subtle)] py-5">
-      <div class="mx-auto flex flex-wrap max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 text-xs text-[var(--text-muted)]">
-        <span class="font-mono font-medium text-[var(--text-secondary)]">taim · world clock & meeting converter</span>
-        <span>IANA tzdata compliant · 100% browser-local persistence</span>
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 space-y-3">
+        <FooterQuickLinks
+          :links="quickLinks"
+          @add-link="emit('add-quick-link', $event)"
+          @remove-link="emit('remove-quick-link', $event)"
+        />
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--text-muted)]">
+          <span class="font-mono font-medium text-[var(--text-secondary)]">taim · world clock & meeting converter</span>
+          <span>IANA tzdata compliant · 100% browser-local persistence</span>
+        </div>
       </div>
     </footer>
   </div>
