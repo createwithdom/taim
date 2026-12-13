@@ -30,6 +30,7 @@ export interface UserPreferences {
   theme: ThemeMode
   showSeconds: boolean
   use24Hour: boolean
+  quickLinks: QuickLink[];
 }
 
 export interface ClockSnapshot {
@@ -78,4 +79,9 @@ export interface MeetingConversionResult {
   offsetDifferenceSummary: string
   shareText: string
   dstNotice?: DstNotice
+}
+export interface QuickLink {
+  id: string;
+  label: string;
+  url: string;
 }
